@@ -100,8 +100,10 @@ function bridgeAndTemples(L: ViewLayout, ls: Lens[], lift = 0.3) {
     }
   } else if (near.length === 1) {
     const l = near[0];
-    if (far) {
-      const p = rimPt(l, -24), q = rimPt(far, 200);
+    const p = rimPt(l, -24), q = far && rimPt(far, 200);
+    // Big lenses (goggles) overlap the far lens in the side view: the far end is then behind the near rim and a bridge
+    // would double back as a hook, so there is nothing to bridge
+    if (far && q && q[0] > p[0] + 2) {
       bridges.push(`M${P(p)} Q${f1((p[0] + q[0]) / 2)},${f1(Math.min(p[1], q[1]) - 10 * (1 + lift))} ${P(q)}`);
     }
     // The near-side temple runs along the side of the head down to below the ear
@@ -276,24 +278,28 @@ export const FACE: Record<string, ItemDef> = {
         const r = (t * Math.PI) / 180, X = x * sx, Y = y * sy;
         return [ex + X * Math.cos(r) - Y * Math.sin(r), ey + 2 + X * Math.sin(r) + Y * Math.cos(r)];
       };
-      const patch = 'M-44,-28 C-28,-48 28,-48 44,-28 C52,0 30,44 0,46 C-30,44 -52,0 -44,-28 Z';
+      // Large enough to cover the whole eye with its outline in every view
+      const patch = 'M-52,-34 C-36,-62 36,-62 52,-34 C64,-4 44,56 0,58 C-44,56 -64,-4 -52,-34 Z';
       const tf = `translate(${f1(ex)},${f1(ey + 2)}) rotate(${t}) scale(${f1(sx)},${f1(sy)})`;
-      // Strap: on the left to the back of the head (outline), on the right diagonally across the forehead to the top of the head
-      const a = R(-40, -30), b = R(40, -32);
+      // Strap: on the left to the back of the head (outline), on the right diagonally across the forehead over the top of the head.
+      // Both run past the outline and are clipped to the head, so they end on the silhouette
+      const a = R(-48, -36);
+      let b = R(48, -38);
       let back: [number, number], over: [number, number];
-      if (L.eyes.length === 2) { const e = edges(L.body, a[1] - 8)!; back = [e[0] + 2, a[1] - 8]; over = [252, 41]; }
-      else if (L.q34) { back = [82, 92]; over = [236, 40]; }
-      else { back = [104, 86]; over = [262, 44]; }
+      if (L.eyes.length === 2) { const e = edges(L.body, a[1] - 8)!; back = [e[0] - 8, a[1] - 8]; over = [262, 24]; }
+      // Three-quarter / side: the patch is near the front edge, so the strap goes up from the top of the patch over the top of the head
+      else if (L.q34) { back = [72, 92]; b = R(26, -54); over = [226, 6]; }
+      else { back = [92, 84]; b = R(26, -54); over = [252, 8]; }
       const straps = `M${P(a)} Q${f1((a[0] + back[0]) / 2)},${f1(Math.min(a[1], back[1]) - 6)} ${P(back)} M${P(b)} Q${f1(b[0] + 18)},${f1(b[1] - 22)} ${P(over)}`;
       const id = uid('ep');
-      const s = `<path fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" d="${straps}"/>`
-        + `<path fill="none" stroke="#3E3E3E" stroke-width="4" stroke-linecap="round" d="${straps}"/>`
+      const s = onHeadOnly(L, `<path fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round" d="${straps}"/>`
+        + `<path fill="none" stroke="#3E3E3E" stroke-width="4" stroke-linecap="round" d="${straps}"/>`, 3)
         + `<g transform="${tf}"><clipPath id="${id}"><path d="${patch}"/></clipPath>`
         + `<path class="line" fill="#2A2A2A" d="${patch}"/>`
         + `<g clip-path="url(#${id})"><path fill="#3E3E3E" d="M-60,-60 L60,-60 L60,-10 C30,-30 -20,-34 -60,-14 Z" opacity=".9"/></g>`
         + `<path fill="none" stroke="#555" stroke-width="2" stroke-dasharray="4 4" d="${scalePath(patch, 0, 0, 0.84, 0.84)}"/>`
         + `<path class="line" fill="none" d="${patch}"/>`
-        + '<path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35" d="M-30,-32 Q-10,-40 12,-38"/></g>';
+        + '<path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35" d="M-36,-42 Q-12,-52 14,-50"/></g>';
       return one('face', s);
     },
   },
@@ -350,7 +356,8 @@ export const FACE: Record<string, ItemDef> = {
   goggles: {
     label: 'Goggles', cat: 'face', tint: ['#7A4A2A', '#5C3720'], views: NOT_BACK,
     draw: L => {
-      const ls = lenses(L, 'round', 7);
+      // The far lens first: in three-quarter and side views the big lenses overlap, and the near one must cover the far rim
+      const ls = lenses(L, 'round', 7).sort((a, b) => Number(!!b.far) - Number(!!a.far));
       // Strap: around the head at eye height (drawn only inside the head)
       const near = ls.filter(l => !l.far);
       const [ex, ey] = [near[0].cx, near[0].cy];
@@ -371,20 +378,25 @@ export const FACE: Record<string, ItemDef> = {
         + `<path fill="none" stroke="#A8744E" stroke-width="2" stroke-dasharray="5 5" d="M${edge(-w + 5).join(' L')}"/>`
         + `<path class="line" fill="none" d="M${edge(-w).join(' L')}"/><path class="line" fill="none" d="M${edge(w).join(' L')}"/>`, 3)).join('');
       const { bridges } = bridgeAndTemples(L, ls, 0);
-      let s = strap;
-      for (const l of ls) {
-        const id = uid('gg');
-        s += `<clipPath id="${id}">${lensPath(l, '')}</clipPath>` + lensPath(l, 'fill="#9ED8F0" fill-opacity=".42"')
-          + `<g clip-path="url(#${id})"><path fill="#fff" opacity=".55" d="M${f1(l.cx - l.rx)},${f1(l.cy)} L${f1(l.cx)},${f1(l.cy - l.ry)} L${f1(l.cx + 12)},${f1(l.cy - l.ry + 6)} L${f1(l.cx - l.rx + 8)},${f1(l.cy + 14)} Z"/></g>`;
-      }
-      const rims = (stroke: string, wd: number) => bridges.map(d => `<path fill="none" stroke="${stroke}" stroke-width="${wd - 4}" stroke-linecap="round" d="${d}"/>`).join('')
-        + ls.map(l => lensPath(l, `fill="none" stroke="${stroke}" stroke-width="${wd}"`)).join('');
-      s += rims(INK, 17) + rims('#A07E2A', 11);
-      for (const l of ls) {
-        const k = l.far ? 0.6 : 1;
-        s += `<path fill="none" stroke="#D9B445" stroke-width="5" stroke-linecap="round" d="M${P(rimPt(l, 150))} A${f1(l.rx)},${f1(l.ry)} ${f1(l.rot)} 0,1 ${P(rimPt(l, 320))}"/>`
+      let s = strap + bridges.map(d => `<path fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" d="${d}"/>`
+        + `<path fill="none" stroke="#A07E2A" stroke-width="7" stroke-linecap="round" d="${d}"/>`).join('');
+      // Each lens is drawn whole (glass, rim, rivets) so a nearer lens covers the one behind it
+      const lensSvg = (l: Lens) => {
+        const id = uid('gg'), k = l.far ? 0.6 : 1;
+        return `<clipPath id="${id}">${lensPath(l, '')}</clipPath>` + lensPath(l, 'fill="#9ED8F0" fill-opacity=".42"')
+          + `<g clip-path="url(#${id})"><path fill="#fff" opacity=".55" d="M${f1(l.cx - l.rx)},${f1(l.cy)} L${f1(l.cx)},${f1(l.cy - l.ry)} L${f1(l.cx + 12)},${f1(l.cy - l.ry + 6)} L${f1(l.cx - l.rx + 8)},${f1(l.cy + 14)} Z"/></g>`
+          + lensPath(l, `fill="none" stroke="${INK}" stroke-width="17"`) + lensPath(l, 'fill="none" stroke="#A07E2A" stroke-width="11"')
+          + `<path fill="none" stroke="#D9B445" stroke-width="5" stroke-linecap="round" d="M${P(rimPt(l, 150))} A${f1(l.rx)},${f1(l.ry)} ${f1(l.rot)} 0,1 ${P(rimPt(l, 320))}"/>`
           + [45, 135, 225, 315].map(a => { const q = rimPt(l, a); return `<circle fill="#E9D37A" stroke="${INK}" stroke-width="2" cx="${f1(q[0])}" cy="${f1(q[1])}" r="${f1(2.6 * k)}"/>`; }).join('')
-          + lensPath(l, `fill="none" stroke="${INK}" stroke-width="2.5" transform-origin="${f1(l.cx)} ${f1(l.cy)}"`);
+          + lensPath(l, `fill="none" stroke="${INK}" stroke-width="2.5"`);
+      };
+      // The far lens is on the other side of the face: where the near lens (with its rim) overlaps it, it is hidden
+      const front = ls.filter(l => !l.far);
+      for (const l of ls) {
+        if (!l.far) { s += lensSvg(l); continue; }
+        const m = uid('ggm');
+        s += `<mask id="${m}" maskUnits="userSpaceOnUse" x="-100" y="-100" width="600" height="700"><rect x="-100" y="-100" width="600" height="700" fill="#fff"/>`
+          + front.map(n => lensPath(n, 'fill="#000" stroke="#000" stroke-width="17"')).join('') + `</mask><g mask="url(#${m})">${lensSvg(l)}</g>`;
       }
       return one('face', s);
     },
@@ -549,30 +561,57 @@ export const FACE: Record<string, ItemDef> = {
     label: 'Pixel shades', cat: 'face', tint: ['#2B2F3A', '#1A1D24'], views: NOT_BACK,
     draw: L => {
       const p = 14;
-      // Single lens: [left column, right column] per row (row 0 is where the connecting bar passes)
-      const NEAR: [number, number][] = [[0, 6], [0, 6], [0, 6], [0, 6], [1, 5], [2, 4]];
-      const FAR: [number, number][] = [[0, 3], [0, 3], [0, 3], [0, 3], [0, 2], [1, 2]];
       const cells: [number, number][] = [], shine: [number, number][] = [];
-      const lens = (x0: number, y0: number, rows: [number, number][], hi: boolean, pw = p) => {
-        rows.forEach(([a, b], r) => { for (let c = a; c <= b; c++) cells.push([x0 + c * pw, y0 + r * p]); });
-        if (hi) shine.push([x0 + 1 * pw, y0 + 1 * p], [x0 + 2 * pw, y0 + 2 * p], [x0 + 3 * pw, y0 + 1 * p]);
-      };
-      const bar = (xa: number, xb: number, y: number, pw = p) => { for (let x = xa; x < xb - 0.5; x += pw) cells.push([x, y]); };
       let rot = 0, rc: [number, number] = [200, 110], pw = p;
+      /** Outline of an eye (ellipse with its tilt, widened by its outline stroke), in the rotated frame of the shades */
+      const eyePts = (cx: number, cy: number, rx: number, ry: number, t: number): [number, number][] => {
+        const pts: [number, number][] = [];
+        const a = (t * Math.PI) / 180, b = (-rot * Math.PI) / 180;
+        for (let k = 0; k < 96; k++) {
+          const u = (k / 96) * Math.PI * 2, x = Math.cos(u) * (rx + 3), y = Math.sin(u) * (ry + 3);
+          const X = cx + x * Math.cos(a) - y * Math.sin(a), Y = cy + x * Math.sin(a) + y * Math.cos(a);
+          pts.push([rc[0] + (X - rc[0]) * Math.cos(b) - (Y - rc[1]) * Math.sin(b), rc[1] + (X - rc[0]) * Math.sin(b) + (Y - rc[1]) * Math.cos(b)]);
+        }
+        return pts;
+      };
+      /**
+       * Single stepped lens of n columns from (x0, y0) that covers the eye: the upper rows are full width, then each row keeps only
+       * the columns the eye reaches (the black rim, 5 wide, covers the rest), and the lens stops right below the eye (never on the snout).
+       * keepIn = never trim the inner (left) column
+       */
+      const lens = (x0: number, y0: number, n: number, eye: [number, number][], hi: boolean, w = p, keepIn = false) => {
+        const midY = (Math.min(...eye.map(q => q[1])) + Math.max(...eye.map(q => q[1]))) / 2, maxY = Math.max(...eye.map(q => q[1]));
+        for (let r = 0, y = y0; y + 4 < maxY; r++, y += p) {
+          let a = 0, b = n - 1;
+          if (y > midY - p) {
+            const xs = eye.filter(q => q[1] >= y && q[1] <= y + p + 5).map(q => q[0]);
+            if (!xs.length) break;
+            a = keepIn ? 0 : Math.max(0, Math.floor((Math.min(...xs) + 4 - x0) / w));
+            b = Math.min(n - 1, Math.ceil((Math.max(...xs) - 4 - x0) / w) - 1);
+          }
+          for (let c = a; c <= b; c++) cells.push([x0 + c * w, y]);
+        }
+        if (hi) shine.push([x0 + 1 * w, y0 + 1 * p], [x0 + 2 * w, y0 + 2 * p], [x0 + 3 * w, y0 + 1 * p]);
+      };
+      const bar = (xa: number, xb: number, y: number, w = p) => { for (let x = xa; x < xb - 0.5; x += w) cells.push([x, y]); };
       if (L.eyes.length === 2) {
-        const y0 = 76;
+        const y0 = 70;
         const e = edges(L.body, y0 + p / 2)!;
-        lens(96, y0, NEAR, true); lens(208, y0, NEAR, true);
+        for (const [ex, ey, rx, ry] of L.eyes) lens(ex < 200 ? 96 : 208, y0, 7, eyePts(ex, ey, rx, ry, 0), true);
         bar(e[0] + 4, 96, y0); bar(194, 208, y0); bar(306, e[1] - 4, y0);
       } else {
-        const [ex, ey, rx] = L.eyes[0];
+        const [ex, ey, rx, ry] = L.eyes[0];
+        const [tN, tF] = L.tilt ?? [0, 0];
         const F = L.farEye!.box;
-        const y0 = ey - 50, x0 = ex - rx;
-        rot = (L.tilt?.[0] ?? 0) * 0.6; rc = [ex, ey];
-        lens(x0, y0, [[0, 6], ...NEAR], true);
+        rot = tN * 0.6; rc = [ex, ey];
+        const near = eyePts(ex, ey, rx, ry, tN);
+        const far = eyePts((F[0] + F[2]) / 2, (F[1] + F[3]) / 2, (F[2] - F[0]) / 2, (F[3] - F[1]) / 2, tF);
+        const y0 = Math.min(ey - 50, Math.min(...near.map(q => q[1])) + 3), x0 = ex - rx;
+        lens(x0, y0, 7, near, true);
         const fx = Math.max(x0 + 7 * p + 2, F[0] + 2);
         pw = (F[2] + 4 - fx) / 4;
-        lens(fx, y0 + 2, [[0, 3], ...FAR], false, pw);
+        // The far lens keeps its inner column so it joins the near lens without a gap
+        lens(fx, Math.min(y0 + 2, Math.min(...far.map(q => q[1])) + 3), 4, far, false, pw, true);
         bar(x0 + 7 * p, fx + 0.5, y0);
         const e = edges(L.body, y0 + p / 2)!;
         bar(Math.max(L.ears[0][0] + 14, e[0] + 4), x0, y0);
@@ -616,19 +655,19 @@ export const FACE: Record<string, ItemDef> = {
     draw: L => {
       let upper: string, lower: string, nostrils: [number, number][], shadeD: string, hi: string, ends: [number, number][];
       if (L.side) {
-        upper = 'M282,172 C284,150 314,144 342,148 C368,152 392,162 396,178 C398,192 372,200 336,200 C304,202 282,194 282,172 Z';
-        lower = 'M292,192 C298,214 332,220 356,214 C374,210 382,202 384,194 Z';
+        upper = 'M276,174 C278,150 312,144 342,148 C368,152 392,162 396,178 C398,192 372,202 336,202 C300,204 276,196 276,174 Z';
+        lower = 'M284,192 C290,218 332,224 356,218 C374,214 384,204 386,194 Z';
         nostrils = [[360, 162]];
         shadeD = 'M290,186 C320,194 370,192 398,178 L400,210 L280,210 Z';
         hi = 'M298,164 Q316,152 340,154';
-        ends = [[284, 176]];
+        ends = [[282, 194]];
       } else if (L.q34) {
         upper = 'M244,170 C246,150 274,144 302,146 C332,148 356,158 362,174 C364,190 340,198 302,200 C270,202 244,194 244,170 Z';
-        lower = 'M254,192 C260,214 292,222 318,216 C336,212 346,202 348,194 Z';
+        lower = 'M250,190 C254,222 290,230 320,224 C338,220 348,206 350,194 Z';
         nostrils = [[318, 160], [340, 166]];
         shadeD = 'M250,186 C290,196 340,192 364,176 L366,210 L240,210 Z';
         hi = 'M258,164 Q276,152 300,154';
-        ends = [[246, 176]];
+        ends = [[248, 190]];
       } else {
         upper = 'M134,178 C134,154 170,146 200,146 C230,146 266,154 266,178 C266,198 236,206 200,206 C164,206 134,198 134,178 Z';
         lower = 'M148,196 C152,222 180,232 200,232 C220,232 248,222 252,196 Z';
@@ -637,8 +676,9 @@ export const FACE: Record<string, ItemDef> = {
         hi = 'M148,166 Q160,152 182,150';
         ends = [[136, 174], [264, 174]];
       }
+      // Strap to the back of the head (three-quarter / side: below the eye, so it never crosses the eye outline)
       const straps = ends.map(([x, y]) => {
-        const yy = y - 14, e = edges(L.body, yy)!;
+        const yy = L.eyes.length === 2 ? y - 14 : y + 4, e = edges(L.body, yy)!;
         const tx = x < 200 || L.eyes.length === 1 ? e[0] + 2 : e[1] - 2;
         return `M${f1(x)},${f1(y)} Q${f1((x + tx) / 2)},${f1(yy + 2)} ${f1(tx)},${f1(yy)}`;
       }).join(' ');

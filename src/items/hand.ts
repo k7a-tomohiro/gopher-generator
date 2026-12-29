@@ -203,7 +203,7 @@ const UMBRELLA = (L: ViewLayout) => {
   const panel = (i: number) => `M0,0 Q${xs[i] * 0.86},${xs[i] === 0 ? 0 : 4} ${xs[i]},58 Q${(xs[i] + xs[i + 1]) / 2},47 ${xs[i + 1]},58 `
     + `Q${xs[i + 1] * 0.86},${xs[i + 1] === 0 ? 0 : 4} 0,0 Z`;
   // In the front view it is held over the head. In three-quarter and side views the face is near the hand, so it is held straight up to keep it off the face
-  return `<g transform="rotate(${L.q34 ? 3 : L.side ? -6 : -13})">`
+  return `<g transform="rotate(${L.q34 ? 3 : L.side ? -6 : -20})">`
     + rod('M0,0 L0,-252', 5, '#7D828C')
     // Handle (J shape)
     + rod('M0,6 L0,30 Q0,46 13,46 Q24,46 24,34', 9, '#8A5A34')

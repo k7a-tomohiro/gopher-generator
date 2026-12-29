@@ -198,17 +198,6 @@ const stitch = (L: L_, y: number, color: string, sag = 10) =>
 /** Wrinkle (curve in front-view coordinates) */
 const folds = (L: L_, d: string, color: string) => P(L, d, `fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"`);
 
-/** Band filling the back side in three-quarter and side views (the part front-view coordinates cannot reach) */
-function backStrip(L: L_, y0: number, y1: number, attrs: string): string {
-  if (!phi(L)) return '';
-  const pts: Pt[] = [];
-  for (let y = y0; ; y = Math.min(y + 8, y1)) {
-    pts.push([X(L, 60, y) + 1, y]);
-    if (y >= y1) break;
-  }
-  return `<path ${attrs} d="${pl(pts)} L-40,${y1} L-40,${y0} Z"/>`;
-}
-
 /** Front, three-quarter, side: fabric (clipped) + chest decorations + behind the body */
 function wear(clothes: string, chest = '', behind = ''): Out {
   const r: Out = [['clothes', clothes]];
@@ -242,6 +231,8 @@ const hoodDown = (c: string, s: string) =>
 const btn = (L: L_, x: number, y: number, r: number, fill: string, holes = true) =>
   dot(L, x, y, r, `class="line" stroke-width="3" fill="${fill}"`)
   + (holes ? dot(L, x - r * 0.3, y, 1.3, 'fill="#1A1A1A" opacity=".6"') + dot(L, x + r * 0.3, y, 1.3, 'fill="#1A1A1A" opacity=".6"') : '');
+/** Right edge of a breast pocket on the far half (x0..x1): narrowed in side view, where it would run into the outline */
+const pkR = (L: L_, x0: number, x1: number) => (L.view === 'side' ? x0 + (x1 - x0) * 0.6 : x1);
 const mirror = (pts: Pt[]) => pts.map(([x, y]) => [400 - x, y] as Pt);
 const font = 'font-family="Arial Black, Arial, sans-serif" font-weight="900"';
 
@@ -294,12 +285,12 @@ export const CLOTHES: Record<string, ItemDef> = {
           + folds(L, 'M112,404 Q126,396 140,404 M262,402 Q276,394 292,402', '#B9C3CF')
           + hl(L, 262, 330) + edgesOf(L, o));
       }
-      const tieId = uid('tie');
+      const tieId = uid('tie'), pr = pkR(L, 236, 276);
       const blade = 'M192,266 L208,266 L222,352 L200,374 L178,352 Z';
       const clothes = fabric(L, o)
         + P(L, 'M207,250 L207,300 L207,350 L207,400 L207,430', 'fill="none" stroke="#B9C3CF" stroke-width="3"')
-        + poly(L, [[236, 292], [276, 292], [276, 330], [256, 336], [236, 330]], 'class="thin" fill="#F7F9FB"')
-        + P(L, 'M236,300 L276,300', 'class="thin" stroke="#B9C3CF"')
+        + poly(L, [[236, 292], [pr, 292], [pr, 330], [(236 + pr) / 2, 336], [236, 330]], 'class="thin" fill="#F7F9FB"')
+        + P(L, `M236,300 L${f1(pr)},300`, 'class="thin" stroke="#B9C3CF"')
         + folds(L, 'M108,398 Q124,388 140,398 M258,400 Q272,390 290,398 M150,420 Q162,412 172,420', '#B9C3CF')
         + hl(L, 262, 340) + edgesOf(L, o);
       const chest = btn(L, 201, 392, 4.5, '#FFFFFF', false) + btn(L, 201, 418, 4.5, '#FFFFFF', false)
@@ -382,27 +373,28 @@ export const CLOTHES: Record<string, ItemDef> = {
       if (isBack(L)) {
         return backside(fabric(L, o)
           + `<path fill="#FFFFFF" d="${band(L, NY, 250)}"/><path class="thin" d="${ring(L, 250)}"/>`
-          + '<path class="thin" stroke="#B9C3CF" d="M200,250 L200,378"/><path class="thin" d="M200,384 L200,470 M206,384 L206,470"/>'
+          + '<path class="thin" stroke="#B9C3CF" d="M200,250 L200,378"/><path class="thin" d="M200,384 L200,408 M206,384 L206,408"/>'
           + '<rect class="thin" fill="#F2F5F8" x="140" y="366" width="120" height="18" rx="6"/>'
           + '<circle class="thin" fill="#FFFFFF" cx="154" cy="375" r="4"/><circle class="thin" fill="#FFFFFF" cx="246" cy="375" r="4"/>'
           + hl(L, 262, 360) + edgesOf(L, o));
       }
       const shirt = 'M150,' + f1(nk(L, 150)) + ' L250,' + f1(nk(L, 250)) + ' L200,324 Z';
-      const pk = (x: number) => poly(L, [[x, 384], [x + 54, 384], [x + 52, 426], [x + 2, 426]], 'class="thin" fill="#F7F9FB"')
-        + P(L, `M${x},392 L${x + 54},392`, 'class="thin" stroke="#B9C3CF"');
+      const pk = (x: number, w = 54) => poly(L, [[x, 384], [x + w, 384], [x + w - 2, 426], [x + 2, 426]], 'class="thin" fill="#F7F9FB"')
+        + P(L, `M${x},392 L${x + w},392`, 'class="thin" stroke="#B9C3CF"');
       const clothes = fabric(L, o)
         + P(L, shirt, 'fill="#A8D8F0"') + P(L, `M200,${f1(nk(L, 200))} L250,${f1(nk(L, 250))} L200,324 Z`, 'fill="#8EC3DF"')
         + P(L, 'M194,242 L206,242 L204,254 L196,254 Z M196,254 L204,254 L210,300 L200,318 L190,300 Z', 'class="thin" fill="#2F3E7A"')
         + P(L, 'M200,326 L200,340 L200,380 L200,420 L200,470', 'class="thin"')
-        + pk(94) + pk(252)
+        + pk(94) + pk(252, phi(L) ? 36 : 54) // far pocket: narrower when turned so it stays inside the outline
         + folds(L, 'M118,446 Q130,438 142,446 M258,448 Q272,440 286,448 M226,360 Q232,378 228,396', '#B9C3CF')
         + hl(L, 262, 380) + edgesOf(L, o);
       const lapel: Pt[] = [[144, 236], [200, 324], [188, 342], [152, 290], [160, 278], [136, 268], [132, 250]];
-      const chest = P(L, 'M248,284 L248,306 M262,288 L262,306', 'fill="none" stroke="#1A1A1A" stroke-width="9" stroke-linecap="round"')
-        + P(L, 'M248,284 L248,306', 'fill="none" stroke="#3B82F6" stroke-width="4.5" stroke-linecap="round"')
-        + P(L, 'M262,288 L262,306', 'fill="none" stroke="#E5484D" stroke-width="4.5" stroke-linecap="round"')
-        + poly(L, [[236, 298], [276, 298], [276, 336], [256, 342], [236, 336]], 'class="thin" fill="#FFFFFF"')
-        + P(L, 'M236,306 L276,306', 'class="thin" stroke="#B9C3CF"')
+      const pr = pkR(L, 236, 276), p1 = f1(236 + (pr - 236) * 0.3), p2 = f1(236 + (pr - 236) * 0.65);
+      const chest = P(L, `M${p1},284 L${p1},306 M${p2},288 L${p2},306`, 'fill="none" stroke="#1A1A1A" stroke-width="9" stroke-linecap="round"')
+        + P(L, `M${p1},284 L${p1},306`, 'fill="none" stroke="#3B82F6" stroke-width="4.5" stroke-linecap="round"')
+        + P(L, `M${p2},288 L${p2},306`, 'fill="none" stroke="#E5484D" stroke-width="4.5" stroke-linecap="round"')
+        + poly(L, [[236, 298], [pr, 298], [pr, 336], [(236 + pr) / 2, 342], [236, 336]], 'class="thin" fill="#FFFFFF"')
+        + P(L, `M236,306 L${f1(pr)},306`, 'class="thin" stroke="#B9C3CF"')
         + poly(L, lapel, 'class="line" stroke-linejoin="round" fill="#FFFFFF"')
         + poly(L, mirror(lapel), 'class="line" stroke-linejoin="round" fill="#FFFFFF"')
         + poly(L, [[256, 236], [262, 250], [242, 262], [222, 300]], 'fill="none" stroke="#DCE3EB" stroke-width="4" stroke-linecap="round"', false)
@@ -529,14 +521,31 @@ export const CLOTHES: Record<string, ItemDef> = {
       const top: Pt[] = [];
       for (let x = 20; x <= 150; x += 13) top.push([x, nk(L, x)]);
       const collar: Pt[] = [...top, [200, 304], ...mirror(top).reverse(), [380, 272], [200, 334], [20, 272]];
+      /* Turned views: points past the back of the torso (where X() clamps) are pushed off the body, so the collar
+         wraps around to the outline and the clip makes the body outline its back edge (no sliver along the edge). */
+      const vmap = (pts: Pt[]) => (phi(L)
+        ? sub(pts).map(([x, y]) => [x < 202 - frontR(y) ? -40 : X(L, x, y), y] as Pt)
+        : pts);
+      const vpoly = (pts: Pt[], attrs: string, close = true) =>
+        `<path ${attrs} d="${pl(vmap(close ? [...pts, pts[0]] : pts))}${close ? ' Z' : ''}"/>`;
+      const stripe = (y0: number, y1: number) => vpoly([[20, y0], [200, y1], [380, y0]], 'fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"', false);
+      // Side view: the back flap hangs down the back; its outer corner is rounded into the body outline
+      let flap = '';
+      if (L.view === 'side') {
+        const xi = (y: number) => X(L, 60, y), e0 = (y: number) => (edges(L.body, y) ?? [70, 330])[0];
+        const ty = (x: number) => f1(ringY(L, x, NY) + 3);
+        const fy = 330, fp = `M${f1(xi(NY))},${ty(xi(NY))} L${f1(xi(fy) - 4)},${fy} L${f1(e0(fy) + 12)},${fy} `
+          + `Q${f1(e0(fy) + 2)},${fy} ${f1(e0(fy - 14) - 2)},${fy - 14} L-40,${fy - 14} L-40,${NY + 3} L${f1(e0(NY) - 2)},${ty(e0(NY))} Z`;
+        const cid = uid('flap');
+        flap = `<defs><clipPath id="${cid}"><path d="${fp}"/></clipPath></defs><path fill="${N}" d="${fp}"/>`
+          + `<g clip-path="url(#${cid})"><path fill="#FFFFFF" d="M-40,302 L${f1(xi(302))},302 L${f1(xi(306))},306 L-40,306 Z M-40,312 L${f1(xi(312))},312 L${f1(xi(316))},316 L-40,316 Z"/></g>`
+          + `<path class="line" fill="none" stroke-linejoin="round" d="M${f1(xi(NY))},${f1(ringY(L, xi(NY), NY))} L${f1(xi(fy) - 4)},${fy} L${f1(e0(fy) + 12)},${fy} Q${f1(e0(fy) + 2)},${fy} ${f1(e0(fy - 14) - 2)},${fy - 14}"/>`;
+      }
       const clothes = fabric(L, o)
-        + poly(L, collar, `fill="${N}"`)
+        + vpoly(collar, `fill="${N}"`)
         + poly(L, [[200, 334], [380, 272], [380, 232], [270, 236]], 'fill="#232E63"')
-        + P(L, 'M20,262 L200,322 L380,262 M20,252 L200,311 L380,252', 'fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"')
-        + backStrip(L, NY, 330, `fill="${N}"`)
-        + backStrip(L, 314, 318, 'fill="#FFFFFF"') + backStrip(L, 304, 308, 'fill="#FFFFFF"')
-        + poly(L, collar, 'class="line" stroke-linejoin="round" fill="none"')
-        + (phi(L) ? `<path class="line" fill="none" d="${pl([[X(L, 60, 272) - 2, 272], [X(L, 60, 330), 330], [-40, 330]])}"/>` : '')
+        + stripe(262, 322) + stripe(252, 311)
+        + vpoly(collar, 'class="line" stroke-linejoin="round" fill="none"') + flap
         + folds(L, 'M110,400 Q124,392 138,402 M262,400 Q276,392 292,402', '#B9C3CF')
         + hl(L, 340, 390) + edgesOf(L, o);
       const chest = P(L, 'M188,292 L212,292 L208,312 L192,312 Z', 'class="line" fill="#E5484D"')
@@ -578,6 +587,7 @@ export const CLOTHES: Record<string, ItemDef> = {
       const W = '#F4F1EA';
       let dia = '';
       for (const [x, k] of around(L, 429, 14)) {
+        if (isBack(L) && Math.abs(x - 200) < 22) continue; // the tail sits there
         const y = ringY(L, x, 429, 10);
         dia += `M${f1(x)},${f1(y - 5)} l${f1(5 * k)},5 l${f1(-5 * k)},5 l${f1(-5 * k)},-5 Z `;
       }
@@ -652,10 +662,10 @@ export const CLOTHES: Record<string, ItemDef> = {
       if (isBack(L)) {
         return backside(fabric(L, o)
           + `<path fill="#2F3A56" d="${band(L, NY, 248)}"/><path class="thin" d="${ring(L, 248)}"/>`
-          + '<path fill="none" stroke="#1A2133" stroke-width="3" d="M200,248 L200,410"/><path class="thin" d="M200,410 L200,470 M208,410 L208,470"/>'
+          + '<path fill="none" stroke="#1A2133" stroke-width="3" d="M200,248 L200,378"/><path class="thin" d="M200,378 L200,408 M207,378 L207,408"/>'
           + hl(L, 262, 360, 17, 0.25) + edgesOf(L, o));
       }
-      const vbot = 352;
+      const vbot = 352, side = L.view === 'side', pr = phi(L) ? 290 : 308; // far pocket: narrower when turned so it stays inside the outline
       const clothes = fabric(L, o)
         + P(L, `M152,${f1(nk(L, 152))} L248,${f1(nk(L, 248))} L200,${vbot} Z`, 'fill="#FFFFFF"')
         + P(L, `M200,${f1(nk(L, 200))} L248,${f1(nk(L, 248))} L200,${vbot} Z`, 'fill="#DCE3EB"')
@@ -666,8 +676,10 @@ export const CLOTHES: Record<string, ItemDef> = {
         + P(L, 'M200,404 Q206,436 236,476 L164,476 Q196,436 200,404 Z', 'fill="#1A2133"')
         + P(L, `M200,${vbot} L200,380 L200,404 Q196,436 164,476 M200,404 Q206,436 236,476`, 'class="line" fill="none"')
         + poly(L, [[92, 404], [150, 404], [150, 420], [92, 420]], 'class="thin" fill="#2F3A56"')
-        + poly(L, [[250, 404], [308, 404], [308, 420], [250, 420]], 'class="thin" fill="#2F3A56"')
-        + P(L, 'M140,316 L146,396 M260,316 L254,396', 'fill="none" stroke="#1A2133" stroke-width="2.5" stroke-linecap="round"')
+        // Side view: the far half is squeezed against the outline, so the far pocket, the darts (no seam to meet)
+        // and the breast pocket are left out there
+        + (side ? '' : poly(L, [[250, 404], [pr, 404], [pr, 420], [250, 420]], 'class="thin" fill="#2F3A56"')
+          + P(L, 'M140,316 L146,396 M260,316 L254,396', 'fill="none" stroke="#1A2133" stroke-width="2.5" stroke-linecap="round"'))
         + hl(L, 262, 380, 17, 0.25) + edgesOf(L, o);
       const lapel: Pt[] = [[150, 236], [200, vbot], [186, vbot - 2], [148, 300], [158, 288], [134, 274], [130, 252]];
       const chest = P(L, 'M158,238 L198,248 L186,272 Z', 'class="thin" fill="#FFFFFF"')
@@ -675,8 +687,8 @@ export const CLOTHES: Record<string, ItemDef> = {
         + P(L, 'M190,242 L210,242 L206,258 L194,258 Z', 'class="thin" fill="#C2363B"')
         + poly(L, lapel, 'class="line" fill="#2F3A56"') + poly(L, mirror(lapel), 'class="line" fill="#2F3A56"')
         + poly(L, [[250, 236], [270, 252], [252, 290]], 'fill="none" stroke="#232C42" stroke-width="5" stroke-linecap="round"', false)
-        + P(L, 'M244,302 L252,288 L258,296 L266,284 L272,300 Z', 'class="thin" fill="#FFFFFF"')
-        + P(L, 'M238,302 L278,300', 'class="line" stroke-width="4" fill="none"')
+        + (side ? '' : P(L, 'M244,302 L252,288 L258,296 L266,284 L272,300 Z', 'class="thin" fill="#FFFFFF"')
+          + P(L, 'M238,302 L278,300', 'class="line" stroke-width="4" fill="none"'))
         + btn(L, 204, 364, 6, '#1A2133') + btn(L, 204, 396, 6, '#1A2133');
       return wear(clothes, chest);
     },
@@ -755,14 +767,14 @@ export const CLOTHES: Record<string, ItemDef> = {
       const gloss = hl(L, 262, 400, 18, 0.75, 7) + hl(L, 270, 296, 32, 0.6, 4);
       const base = fabric(L, o) + `<path fill="none" stroke="#B98A0A" stroke-width="2.5" d="${ring(L, 276, 6)}"/>`;
       if (isBack(L)) {
-        return backside(base + gloss + '<path class="thin" stroke="#B98A0A" d="M200,280 L200,440"/>' + edgesOf(L, o) + hoodDown('#F2C230', '#D9A514') + hoodRim(L, '#F2C230', '#D9A514'),
+        return backside(base + gloss + '<path class="thin" stroke="#B98A0A" d="M200,280 L200,408"/>' + edgesOf(L, o) + hoodDown('#F2C230', '#D9A514') + hoodRim(L, '#F2C230', '#D9A514'),
           '');
       }
-      const flap = (x: number) => poly(L, [[x, 380], [x + 58, 380], [x + 56, 398], [x + 2, 398]], 'class="thin" fill="#E2B020"');
+      const flap = (x: number, w = 58) => poly(L, [[x, 380], [x + w, 380], [x + w - 2, 398], [x + 2, 398]], 'class="thin" fill="#E2B020"');
       const clothes = base
         + poly(L, [[200, 250], [218, 250], [218, 444], [200, 444]], 'fill="#E2B020"')
         + P(L, 'M218,250 L218,300 L218,350 L218,400 L218,444', 'class="thin"')
-        + flap(90) + flap(252)
+        + flap(90) + flap(252, phi(L) ? 36 : 58) // far pocket: narrower when turned so it stays inside the outline
         + folds(L, 'M118,440 Q130,432 144,440 M262,442 Q276,434 290,442', '#B98A0A')
         + gloss + P(L, 'M240,300 Q236,330 240,360', 'fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".6"')
         + edgesOf(L, o);
@@ -791,8 +803,8 @@ export const CLOTHES: Record<string, ItemDef> = {
       }
       const clothes = fabric(L, o, pat) + hem
         + P(L, 'M200,292 L200,340 L200,380 L200,418', 'class="thin"')
-        + poly(L, [[232, 300], [270, 300], [270, 334], [251, 340], [232, 334]], 'class="thin" fill="#A7CBEB"')
-        + P(L, 'M234,304 L268,304', 'fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"')
+        + poly(L, [[232, 300], [pkR(L, 232, 270), 300], [pkR(L, 232, 270), 334], [(232 + pkR(L, 232, 270)) / 2, 340], [232, 334]], 'class="thin" fill="#A7CBEB"')
+        + P(L, `M234,304 L${f1(pkR(L, 232, 270) - 2)},304`, 'fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"')
         + hl(L, 262, 330) + edgesOf(L, o);
       const col: Pt[] = [[150, 236], [160, 236], [200, 292], [192, 302], [160, 280], [140, 270], [134, 248]];
       const chest = poly(L, col, 'class="line" fill="#A7CBEB"')
@@ -939,8 +951,8 @@ export const CLOTHES: Record<string, ItemDef> = {
       }
       const clothes = fabric(L, o, pat) + pipe
         + P(L, 'M204,296 L204,340 L204,380 L204,430', 'class="thin"')
-        + poly(L, [[232, 300], [270, 300], [270, 334], [251, 340], [232, 334]], 'class="thin" fill="#00A29C"')
-        + P(L, 'M234,305 L268,305', 'fill="none" stroke="#006662" stroke-width="2" stroke-dasharray="4 3"')
+        + poly(L, [[232, 300], [pkR(L, 232, 270), 300], [pkR(L, 232, 270), 334], [(232 + pkR(L, 232, 270)) / 2, 340], [232, 334]], 'class="thin" fill="#00A29C"')
+        + P(L, `M234,305 L${f1(pkR(L, 232, 270) - 2)},305`, 'fill="none" stroke="#006662" stroke-width="2" stroke-dasharray="4 3"')
         + folds(L, 'M110,400 Q124,392 138,402 M262,400 Q276,392 292,402', '#006662')
         + hl(L, 262, 330, 17, 0.45) + edgesOf(L, o);
       const col: Pt[] = [[150, 236], [160, 236], [200, 296], [192, 306], [160, 284], [138, 272], [132, 248]];
@@ -969,10 +981,11 @@ export const CLOTHES: Record<string, ItemDef> = {
           + `<path fill="${DK}" d="${band(L, NY, 262, SAG, 4)}"/>` + `<path class="thin" d="${ring(L, 262, 4)}"/>`
           + '<path fill="none" stroke="#E6F7FC" stroke-width="2" stroke-dasharray="5 4" opacity=".8" d="M90,268 Q200,274 310,268"/>'
           + unflip(200, `<text x="200" y="322" text-anchor="middle" ${font} font-size="34" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="3" paint-order="stroke" stroke-linejoin="round">GOPHER</text>`)
-          + '<path class="thin" d="M200,368 L200,470"/>' + edgesOf(L, o));
+          + '<path class="thin" d="M200,368 L200,408"/>' + edgesOf(L, o));
       }
-      const pk = poly(L, [[230, 282], [272, 282], [272, 324], [251, 330], [230, 324]], `class="thin" fill="${o.c}"`)
-        + poly(L, [[230, 282], [272, 282], [272, 294], [230, 294]], `class="thin" fill="${o.s}"`);
+      const pr = pkR(L, 230, 272);
+      const pk = poly(L, [[230, 282], [pr, 282], [pr, 324], [(230 + pr) / 2, 330], [230, 324]], `class="thin" fill="${o.c}"`)
+        + poly(L, [[230, 282], [pr, 282], [pr, 294], [230, 294]], `class="thin" fill="${o.s}"`);
       const clothes = base + pk
         + P(L, 'M200,368 L200,400 L200,440 L200,470', 'class="thin"')
         + sew('M120,380 Q136,400 132,436 M280,380 Q264,400 268,436')
@@ -983,10 +996,11 @@ export const CLOTHES: Record<string, ItemDef> = {
       const patch = at(L, 150, 298, '<rect class="thin" fill="#FFFFFF" x="-28" y="-12" width="56" height="24" rx="10"/>'
         + `<rect fill="none" stroke="${GO.B}" stroke-width="2" x="-24" y="-8" width="48" height="16" rx="7"/>`
         + unflip(0, `<text x="0" y="4" text-anchor="middle" ${font} font-size="10.5" fill="${DK}">GOPHER</text>`));
-      const pens = P(L, 'M242,270 L242,290', 'fill="none" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"')
-        + P(L, 'M242,270 L242,290', `fill="none" stroke="${GO.Y}" stroke-width="3.5" stroke-linecap="round"`)
-        + P(L, 'M256,274 L256,290', 'fill="none" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"')
-        + P(L, 'M256,274 L256,290', `fill="none" stroke="${GO.F}" stroke-width="3.5" stroke-linecap="round"`);
+      const p1 = f1(230 + (pr - 230) * 0.29), p2 = f1(230 + (pr - 230) * 0.62); // pens follow the pocket width
+      const pens = P(L, `M${p1},270 L${p1},290`, 'fill="none" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"')
+        + P(L, `M${p1},270 L${p1},290`, `fill="none" stroke="${GO.Y}" stroke-width="3.5" stroke-linecap="round"`)
+        + P(L, `M${p2},274 L${p2},290`, 'fill="none" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"')
+        + P(L, `M${p2},274 L${p2},290`, `fill="none" stroke="${GO.F}" stroke-width="3.5" stroke-linecap="round"`);
       const col: Pt[] = [[146, 236], [196, 244], [184, 276], [150, 260]];
       const chest = pens + pk.replace(/fill="#00ADD8"/, 'fill="none"')
         + P(L, zip, 'fill="none" stroke="#1A1A1A" stroke-width="7" stroke-linecap="round"')
@@ -1032,7 +1046,7 @@ export const CLOTHES: Record<string, ItemDef> = {
       const collar = collarBand(L, 222, 248, '#FFFFFF', '#DCE3EB', `<path fill="none" stroke="${GO.B}" stroke-width="3.5" d="${ring(L, 241)}"/>`);
       const base = pants + fabric(L, o) + stitch(L, 424, '#B9C3CF') + hl(L, 262, 340);
       if (isBack(L)) {
-        return backside(base + '<path class="thin" stroke="#B9C3CF" d="M200,252 L200,420"/>'
+        return backside(base + '<path class="thin" stroke="#B9C3CF" d="M200,252 L200,408"/>'
           + folds(L, 'M118,404 Q130,396 144,404 M258,404 Q272,396 286,404', '#B9C3CF') + edgesOf(L, o) + collar);
       }
       const clothes = base

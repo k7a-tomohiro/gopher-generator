@@ -202,7 +202,15 @@ function hull(F: F, pts: P3[], bins = 64): string {
   const lo: P2[] = bot.map((y, i) => [x0 + i * w, y] as P2).reverse();
   // Collapse both ends into a single point
   const L0: P2 = [x0 - w * 0.3, (top[0] + bot[0]) / 2], R0: P2 = [x1 + w * 0.3, (top[bins] + bot[bins]) / 2];
-  return smooth([L0, ...up.slice(1, -1), R0, ...lo.slice(1, -1)], true);
+  const ring0: P2[] = [L0, ...up.slice(1, -1), R0, ...lo.slice(1, -1)];
+  // Split long steps (the vertical sides of tall shapes) into short straight pieces:
+  // a single long segment would make the spline overshoot into lumps at the corners
+  const out: P2[] = [];
+  ring0.forEach((p, i) => {
+    const q = ring0[(i + 1) % ring0.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = len > 20 ? Math.floor(len / 5) : 1;
+    for (let k = 0; k < Math.max(1, n); k++) out.push([p[0] + ((q[0] - p[0]) * k) / Math.max(1, n), p[1] + ((q[1] - p[1]) * k) / Math.max(1, n)]);
+  });
+  return smooth(out, true);
 }
 
 /** Line (visible parts only). vis: 'radial' = line on an outward-facing surface / 'all' = always visible (top surface) */
@@ -646,12 +654,30 @@ function pirate(L: ViewLayout): Out {
     if (cur.length) runs.push(cur);
     return runs.filter(u => u.length > 1).map(u => smooth(u, false)).join(' ');
   };
-  const back = solid(hull(F, wall.filter(p => !near(p)), 80), '#26262B', '#1B1B1F', { dx: 5, dy: 4, inner: stroke(trimFor(false), '#E8B84A', 5) });
-  const dome = solid(hull(F, revolve([[yb, r * 0.98], [yb - 30, r * 0.86], [yb - 46, r * 0.45], [yb - 49, 0]])), '#2E2E33', '#1F1F23', { dx: 9, dy: 6 });
+  // Three-quarter: the far wall reaches a little under the near wall, so no gap opens between the two silhouettes
+  const backD = hull(F, wall.filter(p => (L.q34 ? facing(F, p[0], p[2]) < r * 0.15 : !near(p))), 80);
+  const domeD = hull(F, revolve([[yb, r * 0.98], [yb - 30, r * 0.86], [yb - 46, r * 0.45], [yb - 49, 0]]));
+  const frontD = hull(F, wall.filter(near), 80);
   const skull = place(F, [0, yb - 36, r + 8], SKULL, 1.05, 0.35);
-  const front = solid(hull(F, wall.filter(near), 80), '#2E2E33', '#1F1F23', {
-    dx: 8, dy: 7, inner: stroke(trimFor(true), '#E8B84A', 5) + hi(trimFor(true) ? line3(F, edge.map(p => [p[0] * 0.95, p[1] + 14, p[2] * 0.95] as P3).filter(p => { const a = Math.atan2(p[0], p[2]); return a > screenTh(F, -75) && a < screenTh(F, -25); }), 'all') : '', 4, 0.3),
-  });
+  // Highlight on the front flap (front and back views only: in the turned views it is clipped down to a stray fragment)
+  const sheen = L.view === 'front' || L.view === 'back'
+    ? hi(trimFor(true) ? line3(F, edge.map(p => [p[0] * 0.95, p[1] + 14, p[2] * 0.95] as P3).filter(p => { const a = Math.atan2(p[0], p[2]); return a > screenTh(F, -75) && a < screenTh(F, -25); }), 'all') : '', 4, 0.3)
+    : '';
+  if (L.q34) {
+    // Three-quarter: the far flap, the crown and the near flap overlap in a tangle of outlines,
+    // so they are filled as one shape and the parts are told apart by color and the gold trim only
+    const id = uid('hat');
+    const inner = `<path d="${backD}" fill="#26262B"/>` + stroke(trimFor(false), '#E8B84A', 5)
+      + `<path d="${domeD}" fill="#2E2E33"/>`
+      + `<clipPath id="${id}"><path d="${frontD}"/></clipPath><path d="${frontD}" fill="#1F1F23"/>`
+      // shade only along the outer edge of the whole hat (the union shifted up-left), not along the inner seams
+      + `<g clip-path="url(#${id})">${[backD, domeD, frontD].map(d => `<path d="${d}" fill="#2E2E33" transform="translate(-8,-7)"/>`).join('')}</g>`
+      + stroke(trimFor(true), '#E8B84A', 5);
+    return one('hat', solid([backD, domeD, frontD], '#2E2E33', '#1F1F23', { dx: 8, dy: 7, inner }) + skull);
+  }
+  const back = solid(backD, '#26262B', '#1B1B1F', { dx: 5, dy: 4, inner: stroke(trimFor(false), '#E8B84A', 5) });
+  const dome = solid(domeD, '#2E2E33', '#1F1F23', { dx: 9, dy: 6 });
+  const front = solid(frontD, '#2E2E33', '#1F1F23', { dx: 8, dy: 7, inner: stroke(trimFor(true), '#E8B84A', 5) + sheen });
   return one('hat', back + dome + front + skull);
 }
 
@@ -698,9 +724,10 @@ function cap(L: ViewLayout): Out {
   const R = (th: number) => r + r * 0.88 * Math.max(0, Math.cos(th)) ** 0.75;
   const vis: P3[] = [];
   const vy = (rho: number, th: number) => yb + 2 + 0.06 * (rho - r) + 7 * Math.sin(th) ** 2 * ((rho - r) / (r * 0.88)) ** 0.5;
-  for (let i = 0; i <= 80; i++) {
-    const th = (-78 + (156 * i) / 80) * RAD;
-    for (let k = 0; k <= 10; k++) { const rho = r * 0.94 + (R(th) - r * 0.94) * (k / 10); vis.push([rho * Math.sin(th), vy(rho, th), rho * Math.cos(th)]); }
+  // Sampled densely so every silhouette column gets a point on the outer edge (sparse samples leave a jagged edge)
+  for (let i = 0; i <= 320; i++) {
+    const th = (-78 + (156 * i) / 320) * RAD;
+    for (let k = 0; k <= 16; k++) { const rho = r * 0.94 + (R(th) - r * 0.94) * (k / 16); vis.push([rho * Math.sin(th), vy(rho, th), rho * Math.cos(th)]); }
   }
   const stitch = line3(F, Array.from({ length: 41 }, (_, i) => {
     const th = (-62 + (124 * i) / 40) * RAD, rho = r + (R(th) - r) * 0.78;
@@ -710,7 +737,7 @@ function cap(L: ViewLayout): Out {
   const [bx, byy] = pr(F, [0, 36 - 6 - 22 - 1, 0]);
   const button = `<ellipse cx="${f1(bx)}" cy="${f1(byy)}" rx="9" ry="5.5" fill="#2F6FB5" stroke="#1A1A1A" stroke-width="3.5"/>`;
   const logo = place(F, [0, yb - 22, r * 0.97], '<circle r="11" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="3"/><path d="M4,-4 A6,6 0 1,0 5,3 L1,3" fill="none" stroke="#2F6FB5" stroke-width="3" stroke-linecap="round"/>');
-  const front = facing(F, 0, 1) > -10;
+  const front = facing(F, 0, 1) > -0.3; // back view: the visor goes behind the crown
   return one('hat', front ? crownS + logo + button + visor : visor + crownS + button);
 }
 
@@ -794,7 +821,8 @@ function bikehelmet(L: ViewLayout): Out {
   const yb = 58, F = frame(L, yb, 9), r = F.r;
   const prof = capProf(yb, 9, 16, 30);
   const pts = revolve(prof, { rf: fit(F) }).map(([x, y, z]) => (z < 0 ? [x, y + Math.min(0, z) * -0.06, z * 1.18] : [x, y, z]) as P3);
-  const vent = (a: number, y0: number, y1: number) => line3(F, meridian(prof, a * RAD, 1.0, y0, y1).map(([x, y, z]) => (z < 0 ? [x, y - z * 0.06, z * 1.18] : [x, y, z]) as P3));
+  // Vents right at the silhouette would stick out of the outline as stubs, so only those clearly facing the viewer are drawn
+  const vent = (a: number, y0: number, y1: number) => facing(F, Math.sin(a * RAD), Math.cos(a * RAD)) < 0.3 ? '' : line3(F, meridian(prof, a * RAD, 1.0, y0, y1).map(([x, y, z]) => (z < 0 ? [x, y - z * 0.06, z * 1.18] : [x, y, z]) as P3));
   const vents = [[-28, yb - 14, 34], [28, yb - 14, 34], [-72, yb - 10, 38], [72, yb - 10, 38], [-130, yb - 10, 36], [130, yb - 10, 36], [180, yb - 16, 34]]
     .map(([a, y0, y1]) => stroke(vent(a, y0, y1), '#1A1A1A', 13) + stroke(vent(a, y0, y1), '#3A3A40', 7)).join('');
   const shell = solid(hull(F, pts), '#F08A24', '#C96E15', {
@@ -803,12 +831,14 @@ function bikehelmet(L: ViewLayout): Out {
   });
   const rim = solid(hull(F, frontOnly(F, revolve([[yb + 3, r + 1], [yb - 5, r + 2]]).map(([x, y, z]) => (z < 0 ? [x, y, z * 1.18] : [x, y, z]) as P3))), '#3A3A40', '#2A2A2E', { dx: 3, dy: 2 });
   const vis: P3[] = [];
-  for (let i = 0; i <= 40; i++) {
-    const th = (-55 + 110 * i / 40) * RAD;
-    for (let k = 0; k <= 6; k++) { const rho = r + 2 + r * 0.22 * Math.cos(th) * (k / 6); vis.push([rho * Math.sin(th), yb - 2 - 0.25 * (rho - r), rho * Math.cos(th)]); }
+  for (let i = 0; i <= 200; i++) {
+    const th = (-55 + 110 * i / 200) * RAD;
+    for (let k = 0; k <= 12; k++) { const rho = r + 2 + r * 0.22 * Math.cos(th) * (k / 12); vis.push([rho * Math.sin(th), yb - 2 - 0.25 * (rho - r), rho * Math.cos(th)]); }
   }
-  const visor = facing(F, 0, 1) > -30 ? solid(hull(F, vis, 48), '#3A3A40', '#2A2A2E', { dx: 3, dy: 3 }) : '';
-  return one('hat', facing(F, 0, 1) > -30 ? shell + rim + visor : visor + shell + rim);
+  // The visor is at the front: hidden behind the shell in the back view
+  const front = facing(F, 0, 1) > -0.3;
+  const visor = front ? solid(hull(F, vis, 48), '#3A3A40', '#2A2A2E', { dx: 3, dy: 3 }) : '';
+  return one('hat', front ? shell + rim + visor : shell + rim);
 }
 
 function viking(L: ViewLayout): Out {
@@ -1014,8 +1044,9 @@ function staffvisor(L: ViewLayout): Out {
     inner: stroke(line3(F, peakLine(r, 0, half - 8, R, vy, 0.86), 'all'), '#E8789A', 2.5, ' stroke-dasharray="5 5"')
       + hi(line3(F, peakLine(r, 0, 40, R, vy, 0.55).slice(0, 18), 'all'), 3.5, 0.45),
   });
+  // Lettering sits in the strip of band visible above the visor (lower, and the visor cuts off its bottom)
   const ys = yb - 6;
-  const text = place(F, [0, ys, rAt(bp, ys) + 1], unflip(0, `<text x="0" y="5" text-anchor="middle" ${FONT} font-size="15" fill="#FFFFFF" letter-spacing="1">STAFF</text>`), 1, 0.35);
+  const text = place(F, [0, ys, rAt(bp, ys) + 1], unflip(0, `<text x="0" y="-2.5" text-anchor="middle" ${FONT} font-size="13" fill="#FFFFFF" letter-spacing="1">STAFF</text>`), 1, 0.35);
   const tab = place(F, [0, ys, -(rAt(bp, ys) + 1)], '<rect x="-16" y="-8" width="32" height="15" rx="4" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="3"/><path d="M-10,-1 L10,-1" stroke="#C3CAD4" stroke-width="2.5" stroke-linecap="round"/>', 1, 0.3);
   const front = facing(F, 0, 1) > -0.1;
   return one('hat', front ? band + text + visor : outsideHead(L, visor) + band + tab);

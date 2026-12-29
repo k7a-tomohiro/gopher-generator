@@ -9,18 +9,18 @@ It runs entirely in the browser. It is a static site with no server.
 
 ## Use cases
 
-| Use | How |
+| Who | What they make |
 | --- | --- |
-| **Slack / Discord emoji** | "Slack / Discord emoji" preset (128 px). Choose the "Face close-up" framing in the Body tab and add a sticker outline so it stays readable at small sizes. Use **Save all expressions (ZIP)** to make a whole emoji set in one go. |
-| **Reaction stamps for code review** | Add effects such as LGTM, PASS / FAIL, panic!, WIP or Merge, plus your own text. |
-| **Avatars and profile icons** | "Avatar" preset (512 px). Turn on **Show circle crop preview** to check how it looks when cropped round. |
-| **Slides and talks** | "Slides" preset (1920 × 1080). Export as SVG to keep it sharp at any size. Use poses such as "Explaining" or "Point". |
-| **Blog posts and social images** | "Social share image" preset (1200 × 628). Add your logo or photo as a background image. |
-| **Meetups and community events** | Put your event logo and name on the Gopher: name badge, conference lanyard, megaphone, a sign with text. Use **Add current Gopher as image** to place several gophers in one picture for group scenes. |
-| **Documentation and READMEs** | Illustrate error pages, empty states or tutorials, for example with the 404, Loading or "Checking" effects. |
-| **Seasonal and celebration images** | Birthday cake, Halloween, confetti, fireworks, Release (rocket) for launch announcements. |
+| **Go development teams** | A set of team emoji for Slack or Discord, and reaction stamps for code review and CI results such as LGTM, WIP, Merge or panic!. |
+| **Go developers** | A gopher of their own, dressed in their style, as an avatar on GitHub, Slack or social media. |
+| **Speakers at conferences and meetups** | Illustrations for talk slides, for example a gopher explaining or pointing at a topic. |
+| **Bloggers and technical writers** | Header images and social share images for articles about Go. |
+| **Meetup and community organizers** | Gophers with the event's logo and name for announcements, name badges, swag and group scenes with several gophers. |
+| **Maintainers of Go projects and tools** | A project mascot, plus illustrations for READMEs, documentation, error pages, empty states and loading screens. |
+| **Companies using Go** | Gophers for tech blog posts, hiring pages, release announcements and seasonal greetings. |
+| **Educators and course authors** | Friendly illustrations for Go tutorials, workshops and teaching materials. |
 
-Every design can be saved as a settings file (or reopened from its exported SVG) and shared as a link, so a team can keep a consistent mascot style and tweak it later.
+A team can save a design as a settings file or share it as a link, so everyone uses the same mascot and can adjust it later.
 
 When you publish images, include the credit above.
 

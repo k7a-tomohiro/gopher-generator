@@ -37,6 +37,12 @@ function onFront(L: L_, svg: string, keep = 1): string {
   const tx = x0 - 200 * k - 240 * s;
   return `<g transform="matrix(${Math.round(k * 1000) / 1000} 0 ${(Math.round(s * 1000) / 1000)} 1 ${f1(tx)} 0)">${svg}</g>`;
 }
+/** The same mapping as onFront, applied to a single point */
+function frontPt(L: L_, x: number, y: number, keep = 1): P {
+  const [x0, x1, k0] = FRONT[L.view];
+  const k = Math.min(1, k0 * keep), s = (x1 - x0) / 160;
+  return [k * x + s * y + x0 - 200 * k - 240 * s, y];
+}
 /** Place at point (x, y) with scale k (places small items drawn centered on (0,0) in the front view) */
 const at = (x: number, y: number, svg: string, kx = 1, ky = 1, rot = 0) =>
   `<g transform="translate(${f1(x)},${f1(y)})${rot ? ` rotate(${rot})` : ''}${kx !== 1 || ky !== 1 ? ` scale(${kx},${ky})` : ''}">${svg}</g>`;
@@ -215,14 +221,30 @@ const medal = (L: L_, back: boolean) => {
   const ribbon = (d: string, flip: number) => part(d, MD[0],
     `<path fill="none" stroke="${MD[2]}" stroke-width="4" d="M${flip * -45},-10 L${flip * -3},78"/>`
     + (flip > 0 ? fillP('M0,-20 L60,-20 L60,100 L10,100 Z', MD[1], ' opacity=".5"') : ''));
-  const m = ribbon('M-54,-6 L-36,-10 L6,70 L-12,78 Z', -1) + ribbon('M54,-6 L36,-10 L-6,70 L12,78 Z', 1);
+  const front = L.view === 'front';
+  const m = front ? ribbon('M-54,-6 L-36,-10 L6,70 L-12,78 Z', -1) + ribbon('M54,-6 L36,-10 L-6,70 L12,78 Z', 1) : '';
+  // Three-quarter / side: ribbons in gopher coordinates, so their tops stay inside the outline on the far side
+  let rib = '';
+  if (!front) {
+    const k = Math.min(1, FRONT[L.view][2] * 1.3), w = 23 * Math.max(k, 0.7);
+    const bl = frontPt(L, 197, 327, 1.3), br = frontPt(L, 203, 327, 1.3);
+    const [, eR] = E(L, 228);
+    const tl: P = L.side ? [bl[0] - 62, 226] : frontPt(L, 144, 225, 1.3);
+    const tr: P = [Math.min(frontPt(L, 256, 225, 1.3)[0], eR - w / 2 - 6), 225];
+    const quad = (t: P, b: P, flip: number) => {
+      const d = `M${f1(t[0] - w / 2)},${f1(t[1] + 2 * flip)} L${f1(t[0] + w / 2)},${f1(t[1] - 2 * flip)} L${f1(b[0] + 6)},${f1(b[1] - 4 * flip)} L${f1(b[0] - 6)},${f1(b[1] + 4 * flip)} Z`;
+      return part(d, MD[0], `<path fill="none" stroke="${MD[2]}" stroke-width="4" d="M${f1(t[0] - flip * w * 0.1)},${f1(t[1] - 4)} L${f1(b[0])},${f1(b[1] + 6)}"/>`
+        + (flip > 0 ? fillP(`M${f1(t[0] - 40)},${f1(t[1] - 10)} L${f1(t[0] + 40)},${f1(t[1] - 10)} L${f1(b[0] + 40)},${f1(b[1] + 10)} L${f1(b[0] - 40)},${f1(b[1] + 10)} Z`, MD[1], ' opacity=".5"') : ''));
+    };
+    rib = quad(tr, br, 1) + quad(tl, bl, -1);
+  }
   const disk = `<ellipse class="line" fill="${GOLD_D}" cx="0" cy="70" rx="12" ry="7"/>`
     + part('M0,64 C17,64 30,77 30,94 C30,111 17,124 0,124 C-17,124 -30,111 -30,94 C-30,77 -17,64 0,64 Z', GOLD,
       fillP('M-34,104 C-14,128 18,124 34,96 L34,130 L-34,130 Z', GOLD_D))
     + `<circle fill="none" stroke="${GOLD_D}" stroke-width="3" cx="0" cy="94" r="21"/>`
     + star(0, 95, 14, GOLD_L)
     + hl('M-20,80 Q-12,70 0,70', 3.5, 0.75);
-  return s + onFront(L, at(200, 234, m + disk, 1.25, 1.25), 1.3);
+  return s + rib + onFront(L, at(200, 234, m + disk, 1.25, 1.25), 1.3);
 };
 
 /* ---------- Necklace ---------- */
@@ -315,7 +337,8 @@ const apron = (L: L_): [Slot, string][] => {
   // Neck strap: from the bib corners to the back of the neck (goes behind the body at the edge of the outline)
   const neckStrap = (side: number) => {
     const [a, b] = E(L, 226);
-    const e = side < 0 ? a + 2 : b - 2;
+    // The far-side end stops a little inside the outline (in three-quarter it would poke out at the shoulder)
+    const e = side < 0 ? a + 2 : b - (L.q34 ? 4 : 2);
     // Bib corner in front-view coordinates -> chest position for the view (the same transform as onFront, applied to a point)
     const [x0, x1, k] = FRONT[L.view];
     const s = (x1 - x0) / 160;
@@ -324,7 +347,8 @@ const apron = (L: L_): [Slot, string][] => {
   };
   return [
     ['clothes', onFront(L, fabric) + waist],
-    ['chest', (L.view === 'side' ? '' : neckStrap(-1)) + neckStrap(1)],
+    // Side: only the near-side strap shows, running up and back around the neck (the far one is behind the body)
+    ['chest', neckStrap(-1) + (L.view === 'side' ? '' : neckStrap(1))],
   ];
 };
 /** Apron in the back view: neck strap and a bow at the waist */
@@ -467,7 +491,9 @@ const backpack = (L: L_): [Slot, string][] => {
     + `<path fill="none" stroke="${BP[1]}" stroke-width="5" stroke-linecap="round" d="M70,238 Q84,218 98,232"/>`
     + hl('M32,304 L32,372', 3.5, 0.45) + hl('M44,246 Q60,240 80,240', 3, 0.55);
   // Strap: from the top of the bag over the shoulder to under the near-side arm, and from under the arm to the bottom of the bag on the back
-  const st = strap('M98,240 C156,236 200,262 214,302 M214,318 C196,362 152,386 102,394', BP[1], 13)
+  const [bt] = E(L, 240), [bb] = E(L, 394);
+  // Both ends stop at the back outline, where the strap meets the pack behind the body
+  const st = strap(`M${f1(bt - 2)},240 C150,232 200,262 214,302 M214,318 C196,362 140,392 ${f1(bb + 2)},394`, BP[1], 13)
     + `<rect class="line" stroke-width="3" fill="#D8DEE6" x="150" y="230" width="12" height="22" rx="3" transform="rotate(-4 156 241)"/>`;
   return [['back', sideD], ['chest', st]];
 };
@@ -493,8 +519,9 @@ const shoulderbag = (L: L_): [Slot, string][] => {
   }
   if (L.view === 'front') {
     const [a] = E(L, 234);
-    const st = strap(`M${f1(a)},236 C120,250 220,316 262,364 M334,366 Q340,320 ${f1(E(L, 290)[1])},290`, SB[0], 9);
-    return [['chest', st + ring2(262, 370) + ring2(334, 370) + at(298, 392, bag(), 1.35, 1.35)]];
+    // One strap across the chest; the bag sits on the hip inside the outline (the outline would otherwise cross it)
+    const st = strap(`M${f1(a)},236 C120,250 210,312 236,356`, SB[0], 9);
+    return [['chest', st + ring2(236, 362) + at(268, 382, bag(), 1.25, 1.25)]];
   }
   if (L.view === 'three-quarter') {
     const [a] = E(L, 236);
@@ -520,8 +547,18 @@ const lanyard = (L: L_, back: boolean) => {
     + `<path fill="none" stroke="${LY[2]}" stroke-width="2" stroke-dasharray="6 6" d="${qd(ringLine(L, 230, sag, 6))}"/>`);
   if (back) return s;
   const dash = (d: string) => `<path fill="none" stroke="${LY[2]}" stroke-width="2" stroke-dasharray="5 6" d="${d}"/>`;
-  const straps = strap('M-46,2 L-7,62', LY[0], 7) + dash('M-46,2 L-7,62') + strap('M46,2 L7,62', LY[0], 7) + dash('M46,2 L7,62')
+  const front = L.view === 'front';
+  const straps = !front ? '' : strap('M-46,2 L-7,62', LY[0], 7) + dash('M-46,2 L-7,62') + strap('M46,2 L7,62', LY[0], 7) + dash('M46,2 L7,62')
     + fillP('M44,0 L50,6 L11,64 L7,62 Z', LY[1], ' opacity=".6"');
+  if (!front) {
+    // Three-quarter / side: straps in gopher coordinates, so the far one stays inside the outline
+    const bl = frontPt(L, 193, 296, 1.3), br = frontPt(L, 207, 296, 1.3);
+    const [, eR] = E(L, 236);
+    const tl: P = L.side ? [bl[0] - 50, 236] : frontPt(L, 154, 236, 1.3);
+    const tr: P = [Math.min(frontPt(L, 246, 236, 1.3)[0], eR - 12), 236];
+    const ln = (a: P, b: P) => `M${f1(a[0])},${a[1]} L${f1(b[0])},${b[1]}`;
+    s += strap(ln(tr, br), LY[1], 7) + dash(ln(tr, br)) + strap(ln(tl, bl), LY[0], 7) + dash(ln(tl, bl));
+  }
   const clip = `<rect class="line" stroke-width="3.5" fill="#C9CED6" x="-10" y="58" width="20" height="14" rx="4"/>`
     + `<path fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" d="M0,72 L0,84"/>`
     + `<rect fill="#fff" opacity=".8" x="-6" y="61" width="7" height="3" rx="1.5"/>`;
@@ -614,11 +651,24 @@ const gobandana = (L: L_, back: boolean) => {
     dots += (i + r) % 2 ? `<circle fill="${BD[2]}" cx="${x}" cy="${y}" r="2.6"/>`
       : `<path fill="none" stroke="${BD[2]}" stroke-width="2" d="M${x - 4},${y + 3} Q${x - 4},${y - 5} ${x + 2},${y - 4} Q${x + 6},${y} ${x},${y + 4}"/>`;
   }
-  const t = part(tri, BD[0], dots
-    + `<path fill="none" stroke="${BD[2]}" stroke-width="2.5" stroke-dasharray="5 4" d="M140,245 Q200,259 260,245 L207,328 Q200,338 193,328 Z"/>`
-    + fillP('M200,252 L280,236 L280,360 L200,360 L216,330 Z', BD[1], ' opacity=".55"'))
-    + hl('M146,248 Q164,253 180,255', 3, 0.6);
-  return band + onFront(L, t, 1.2);
+  const seam = 'M140,245 Q200,259 260,245 L207,328 Q200,338 193,328 Z';
+  const shade = fillP('M200,252 L280,236 L280,360 L200,360 L216,330 Z', BD[1], ' opacity=".55"');
+  const gloss = hl('M146,248 Q164,253 180,255', 3, 0.6);
+  if (L.view === 'front') {
+    return band + part(tri, BD[0], dots + `<path fill="none" stroke="${BD[2]}" stroke-width="2.5" stroke-dasharray="5 4" d="${seam}"/>` + shade) + gloss;
+  }
+  // Three-quarter / side: map the triangle point by point and pull the far corner back inside the outline
+  const [, eR] = E(L, 236);
+  const pt = (x: number, y: number) => frontPt(L, x, y, 1.2);
+  const triD = (l: P, c: P, r: P, t1: P, tc: P, t2: P, inset: number) => {
+    const [lx] = pt(...l), [cx, cy] = pt(...c), [tx1] = pt(...t1), [tcx, tcy] = pt(...tc), [tx2] = pt(...t2);
+    const rx = Math.min(pt(...r)[0], eR - 6 - inset);
+    return `M${f1(lx)},${l[1]} Q${f1(cx)},${f1(cy)} ${f1(rx)},${r[1]} L${f1(tx1)},${t1[1]} Q${f1(tcx)},${f1(tcy)} ${f1(tx2)},${t2[1]} Z`;
+  };
+  const d = triD([126, 236], [200, 252], [274, 236], [212, 334], [200, 348], [188, 334], 0);
+  const sd = triD([140, 245], [200, 259], [260, 245], [207, 328], [200, 338], [193, 328], 12);
+  return band + part(d, BD[0], onFront(L, dots + shade, 1.2)
+    + `<path fill="none" stroke="${BD[2]}" stroke-width="2.5" stroke-dasharray="5 4" d="${sd}"/>`) + onFront(L, gloss, 1.2);
 };
 
 /* Rubber duck pendant (rubber duck debugging) */

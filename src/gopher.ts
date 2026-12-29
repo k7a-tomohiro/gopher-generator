@@ -14,10 +14,30 @@ export type { View };
 // The root is not tapered: it keeps the same thickness, extends slightly into the body, and is rounded (hidden behind the body).
 // Even so, the root looks pointed when the arm is raised or lowered, so armWebs() adds flesh outside the corner
 const ARM = 'M6,-15 C-10,-17 -28,-12 -36,-1 C-42,8 -38,18 -29,18 C-20,18 -10,16 0,15 C8,14 15,12 17,4 C19,-5 14,-15 6,-15 Z';
-const ARM_PTS = polyline(ARM);
 const ARM_CREASE = 'M-33,9 Q-27,8 -24,2';
 const ARM_REST = -15;
 const ARM_SCALE = 1.2;
+/** x of the palm center (the rounded tip of ARM) */
+const PALM_X = -31;
+
+/**
+ * Arm made longer by a factor of len without scaling it: the hand keeps its size and the outline its width.
+ * The root end (x ≥ 0) stays put, the hand end (x ≤ -24) slides outward as a whole, and the part in between stretches.
+ * The slide is chosen so the palm center ends up where a uniform scale by len would put it (held items stay in place)
+ */
+const armShapes = new Map<number, { d: string; crease: string; pts: [number, number][]; palm: number }>();
+function armShape(len: number) {
+  let a = armShapes.get(len);
+  if (!a) {
+    const shift = -PALM_X * (len - 1);
+    const sx = (x: number) => x - shift * Math.min(1, Math.max(0, -x / 24));
+    const map = (d: string) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${f1(sx(Number(x)))},${y}`);
+    const d = map(ARM);
+    a = { d, crease: map(ARM_CREASE), pts: polyline(d), palm: sx(PALM_X) };
+    armShapes.set(len, a);
+  }
+  return a;
+}
 const MUZZLE = 'M0,-11 C9,-11 24,-21 37,-14 C49,-7 49,10 38,16 C27,22 9,14 0,14 '
   + 'C-9,14 -27,22 -38,16 C-49,10 -49,-7 -37,-14 C-24,-21 -9,-11 0,-11 Z';
 // Muzzle (three-quarter): the near bulge is large; the far bulge shrinks with depth
@@ -62,19 +82,19 @@ function foot(x: number, y: number, rot: number, tip: number) {
 /** Body outline the arm roots are matched to (set per view by draw(); gopher coordinates, standing pose) */
 let armBody: string | null = null;
 
-function arm(x: number, y: number, mirror = false, rot = ARM_REST, scale = 1) {
-  scale *= ARM_SCALE;
-  const sx = mirror ? -scale : scale;
-  return `<g transform="translate(${f1(x)},${f1(y)}) scale(${sx},${scale}) rotate(${rot})">`
-    + `<path class="skin line" d="${ARM}"/><path class="thin" d="${ARM_CREASE}"/></g>`
-    + armWebs(x, y, sx, scale, rot);
+/** len = arm length factor (1 = normal). It lengthens the arm only; the hand and the outline keep their size */
+function arm(x: number, y: number, mirror = false, rot = ARM_REST, len = 1) {
+  const a = armShape(len), k = ARM_SCALE, sx = mirror ? -k : k;
+  return `<g transform="translate(${f1(x)},${f1(y)}) scale(${sx},${k}) rotate(${rot})">`
+    + `<path class="skin line" d="${a.d}"/><path class="thin" d="${a.crease}"/></g>`
+    + armWebs(a.pts, x, y, sx, k, rot);
 }
 
-/** Position of the center of the arm's hand (the rounded tip of ARM at (-31,4)). The point where held items are held */
-function palmAt(x: number, y: number, mirror: boolean, rot: number, scale = 1): [number, number] {
-  const k = scale * ARM_SCALE, sx = mirror ? -k : k;
+/** Position of the center of the arm's hand (the rounded tip of ARM at (PALM_X, 4)). The point where held items are held */
+function palmAt(x: number, y: number, mirror: boolean, rot: number, len = 1): [number, number] {
+  const k = ARM_SCALE, sx = mirror ? -k : k, px = armShape(len).palm;
   const r = (rot * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
-  return [x + sx * (c * -31 - sn * 4), y + k * (sn * -31 + c * 4)];
+  return [x + sx * (c * px - sn * 4), y + k * (sn * px + c * 4)];
 }
 
 /**
@@ -82,11 +102,11 @@ function palmAt(x: number, y: number, mirror: boolean, rot: number, scale = 1): 
  * Add a little flesh outside the corner (armpit / shoulder) so the arm edge joins the body outline smoothly (the arm is not made thinner).
  * Drawn behind the body, like the arm
  */
-function armWebs(x: number, y: number, sx: number, sy: number, rot: number): string {
+function armWebs(armPts: [number, number][], x: number, y: number, sx: number, sy: number, rot: number): string {
   if (!armBody) return '';
   const r = (rot * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
   // Arm outline as a polyline in gopher coordinates (in the order translate, scale, rotate)
-  const pts = ARM_PTS.map(([px, py]) => [x + sx * (c * px - sn * py), y + sy * (sn * px + c * py)] as [number, number]);
+  const pts = armPts.map(([px, py]) => [x + sx * (c * px - sn * py), y + sy * (sn * px + c * py)] as [number, number]);
   const side = x < 200 ? 0 : 1; // which outline (left or right)
   const inward = side === 0 ? 1 : -1; // x direction pointing into the body
   const edgeX = (yy: number) => edges(armBody!, yy)?.[side] ?? NaN;
@@ -115,12 +135,17 @@ function armWebs(x: number, y: number, sx: number, sy: number, rot: number): str
       const ie = [edgeX(C[1] + into * 4) - C[0], into * 4];
       const cos = (ie[0] * ax + ie[1] * ay) / (Math.hypot(ie[0], ie[1]) * al);
       if (!(cos > 0.34)) continue; // if wider than 70°, the corner is not noticeable
-      // Point B on the body outline going the opposite way (outside the arm), tucked slightly under the outline stroke
+      // Point B on the body outline going the opposite way (outside the arm), tucked well under the body. The outline here is the
+      // unbent body: in bent poses (gaze, dance) the real edge shifts a little, and an end right on the edge would stick out as a stub
       const by = C[1] - into * d * 0.9;
-      const B: [number, number] = [edgeX(by) + inward * 3, by];
+      const B: [number, number] = [edgeX(by) + inward * 8, by];
       if (!Number.isFinite(B[0])) continue;
-      // Placing the control point at intersection C joins the arm edge to the body outline without a corner
-      const curve = `M${P(A)} Q${P(C)} ${P(B)}`;
+      // Leave A along the arm edge (its tangent there, not the chord to C: near the rounded root the edge curves, and a chord
+      // would cross the arm outline and leave a dark lump), and arrive at B along the body outline (second control point at C)
+      const T = path[Math.max(0, path.length - 4)];
+      const tx = T[0] - A[0], ty = T[1] - A[1], tl = Math.hypot(tx, ty) || 1, h = al * 0.55;
+      const c1: [number, number] = [A[0] + (tx / tl) * h, A[1] + (ty / tl) * h];
+      const curve = `M${P(A)} C${P(c1)} ${P(C)} ${P(B)}`;
       // Fill: enclosed by the new curve and the arm edge from C to A (following the outline points, shifted inward to also cover the inner half of the stroke)
       const ox = mid[0] - C[0], oy = mid[1] - C[1], ol = Math.hypot(ox, oy) || 1;
       // The inward shift is maximal at C and 0 at A (so it joins the arm edge beyond A without a step)
@@ -397,7 +422,8 @@ function farEye(F: FarEye, expr: string): string {
   // Closed eyes: just a thin arc (× and >< also become arcs on the far eye)
   if (['happy', 'xx', 'squeeze', 'asleep'].includes(expr)) {
     const up = expr !== 'asleep';
-    const ax = x0 + w * 0.22, bx = x1 - 6, my = y0 + h * 0.5;
+    // The far eye's outer side is the head silhouette itself: end the arc well inside it, or its tip sticks out of the head
+    const ax = x0 + w * 0.12, bx = x0 + w * 0.6, my = y0 + h * 0.5;
     return `<path class="thick" d="M${f1(ax)},${f1(my + 6)} Q${f1((ax + bx) / 2)},${f1(my + (up ? -18 : 14))} ${f1(bx)},${f1(my + (up ? 2 : -2))}"/>`;
   }
   s += shape('white line');
@@ -431,9 +457,10 @@ function farEye(F: FarEye, expr: string): string {
     case 'lookup': case 'gazeup': case 'think': return s + pupilAt('up');
     case 'teary': return s + pupilAt('fwd', 1.25) + water();
     case 'sparkle': return s + pupilAt('fwd', 1.3);
-    case 'love': return s + `<path class="line" stroke-width="3" fill="#E5484D" d="${heart(fx - 4, fy + 2, 11)}"/>`;
-    case 'star': return s + star(fx - 3, fy + 2, 13);
-    case 'excited': return s + star(fx - 3, fy + 2, 12, '#1A1A1A');
+    // Shapes at the cornea sit on the rim: keep them inside the eye white and redraw the rim over them
+    case 'love': return s + clipped(`<path class="line" stroke-width="3" fill="#E5484D" d="${heart(fx - 9, fy + 2, 10)}"/>`) + shape('line" fill="none');
+    case 'star': return s + clipped(star(fx - 10, fy + 2, 11)) + shape('line" fill="none');
+    case 'excited': return s + clipped(star(fx - 10, fy + 2, 10, '#1A1A1A')) + shape('line" fill="none');
     case 'dizzy': return s + `<path class="thin" d="M${fx - 8},${fy + 8} m-3,0 a3,3 0 1,1 6,0 a6,6 0 1,1 -12,0 a9,9 0 1,1 18,0"/>`;
     default: return s + pupilAt('fwd'); // normal / wink / puzzled / lookaway
   }
