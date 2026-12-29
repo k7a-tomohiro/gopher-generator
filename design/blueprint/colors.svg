@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 220" width="300" height="220"><style>
+.body{fill:#6AD7E5}.skin{fill:#F6D2A2}.ink{fill:#1A1A1A}.white{fill:#fff}
+.line{stroke:#1A1A1A;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.thin{stroke:#1A1A1A;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.thick{stroke:#1A1A1A;stroke-width:7;fill:none;stroke-linecap:round}
+.brown .body{fill:#C9A98A} .navy .body{fill:#3A55B4} .gray .body{fill:#9AA3A0} .pink .body{fill:#F7A8C4}
+.h{font:700 22px system-ui,'Hiragino Sans',sans-serif;fill:#1A1A1A}
+.c{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+
+.guide{stroke:#E5484D;stroke-width:1.2;stroke-dasharray:6 5;fill:none;opacity:.75}
+.center{stroke:#3B82F6;stroke-width:1.2;stroke-dasharray:2 4;fill:none}
+.dim{stroke:#3B82F6;stroke-width:1.3;fill:none}
+.call{stroke:#E5484D;stroke-width:1.4;fill:none}
+.lbl{font:600 14px system-ui,'Hiragino Sans',sans-serif;fill:#E5484D}
+.dimt{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#3B82F6;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.callt{font:600 13px system-ui,'Hiragino Sans',sans-serif;fill:#E5484D;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.h3{font:700 15px system-ui,'Hiragino Sans',sans-serif;fill:#1A1A1A}
+.num{font:700 14px system-ui,'Hiragino Sans',sans-serif;fill:#fff}
+.note{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+.tiny{font:12px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+.mono{font:12.5px ui-monospace,Menlo,monospace;fill:#6B7280}
+</style><rect width="300" height="220" rx="14" fill="#fff"/><rect x="20" y="20" width="40" height="40" rx="8" fill="#6AD7E5" stroke="#1A1A1A" stroke-width="1.5"/><text x="74" y="37" text-anchor="start" class="h3">Body</text><text x="74" y="55" text-anchor="start" class="mono">Body  #6AD7E5</text><rect x="20" y="70" width="40" height="40" rx="8" fill="#F6D2A2" stroke="#1A1A1A" stroke-width="1.5"/><text x="74" y="87" text-anchor="start" class="h3">Muzzle, hand, foot, tail</text><text x="74" y="105" text-anchor="start" class="mono">Skin  #F6D2A2</text><rect x="20" y="120" width="40" height="40" rx="8" fill="#1A1A1A" stroke="#1A1A1A" stroke-width="1.5"/><text x="74" y="137" text-anchor="start" class="h3">Line, pupil, nose, inner ear</text><text x="74" y="155" text-anchor="start" class="mono">Line  #1A1A1A</text><rect x="20" y="170" width="40" height="40" rx="8" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="1.5"/><text x="74" y="187" text-anchor="start" class="h3">Eye white, teeth</text><text x="74" y="205" text-anchor="start" class="mono">White  #FFFFFF</text></svg>

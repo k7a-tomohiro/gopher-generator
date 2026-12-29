@@ -1,0 +1,32 @@
+# Normalize line endings to LF (same as .editorconfig); do not convert to CRLF on Windows checkouts
+* text=auto eol=lf
+
+# Text
+*.ts      text diff=javascript
+*.mjs     text diff=javascript
+*.js      text diff=javascript
+*.json    text
+*.css     text diff=css
+*.html    text diff=html
+*.md      text diff=markdown
+*.py      text diff=python
+*.yml     text
+*.yaml    text
+*.svg     text
+
+# The lockfile has huge diffs: collapse it in diffs and do not merge it line by line
+# (on conflict, take one side and run `npm install` to regenerate it)
+package-lock.json  -diff linguist-generated=true merge=binary
+
+# Binary files (none yet; here for when they are added)
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.zip   binary
+
+# Exclude from GitHub language stats (Python design scripts and build output)
+design/** linguist-documentation
+dist/**   linguist-generated

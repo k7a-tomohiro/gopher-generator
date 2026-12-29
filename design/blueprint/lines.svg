@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 170" width="300" height="170"><style>
+.body{fill:#6AD7E5}.skin{fill:#F6D2A2}.ink{fill:#1A1A1A}.white{fill:#fff}
+.line{stroke:#1A1A1A;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.thin{stroke:#1A1A1A;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.thick{stroke:#1A1A1A;stroke-width:7;fill:none;stroke-linecap:round}
+.brown .body{fill:#C9A98A} .navy .body{fill:#3A55B4} .gray .body{fill:#9AA3A0} .pink .body{fill:#F7A8C4}
+.h{font:700 22px system-ui,'Hiragino Sans',sans-serif;fill:#1A1A1A}
+.c{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+
+.guide{stroke:#E5484D;stroke-width:1.2;stroke-dasharray:6 5;fill:none;opacity:.75}
+.center{stroke:#3B82F6;stroke-width:1.2;stroke-dasharray:2 4;fill:none}
+.dim{stroke:#3B82F6;stroke-width:1.3;fill:none}
+.call{stroke:#E5484D;stroke-width:1.4;fill:none}
+.lbl{font:600 14px system-ui,'Hiragino Sans',sans-serif;fill:#E5484D}
+.dimt{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#3B82F6;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.callt{font:600 13px system-ui,'Hiragino Sans',sans-serif;fill:#E5484D;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.h3{font:700 15px system-ui,'Hiragino Sans',sans-serif;fill:#1A1A1A}
+.num{font:700 14px system-ui,'Hiragino Sans',sans-serif;fill:#fff}
+.note{font:13px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+.tiny{font:12px system-ui,'Hiragino Sans',sans-serif;fill:#555}
+.mono{font:12.5px ui-monospace,Menlo,monospace;fill:#6B7280}
+</style><rect width="300" height="170" rx="14" fill="#fff"/><svg x="15" y="10" width="270" height="160" viewBox="0 0 270 160"><line x1="20" y1="34" x2="140" y2="34" stroke="#1A1A1A" stroke-width="5" stroke-linecap="round"/><text x="156" y="39" class="tiny">5  Outlines (all)</text><line x1="20" y1="74" x2="140" y2="74" stroke="#1A1A1A" stroke-width="3" stroke-linecap="round"/><text x="156" y="79" class="tiny">3  Fingers, teeth</text><path d="M20,136 L60,110 L100,136" fill="none" stroke="#1A1A1A" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><text x="118" y="130" class="tiny">All joins/caps round</text></svg></svg>

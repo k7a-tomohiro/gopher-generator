@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gopher parts gallery (dev only)</title>
+    <style>
+      body { margin: 16px; font-family: system-ui, sans-serif; background: #eef5f6; }
+      h2 { margin: 18px 0 8px; font-size: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, 170px); gap: 8px; }
+      figure { margin: 0; background: #fff; border-radius: 8px; padding: 4px; text-align: center; font-size: 12px; }
+      figure svg { width: 160px; height: 160px; display: block; }
+    </style>
+  </head>
+  <body>
+    <p>Dev-only gallery (run <code>npm run dev</code> and open <code>/gallery.html</code>). Not included in the production build.</p>
+    <div id="g"></div>
+    <script type="module" src="/src/gallery.ts"></script>
+  </body>
+</html>
