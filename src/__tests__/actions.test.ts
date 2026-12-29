@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyPose, randomize, removeWornItems, setView, toggleEffect, toggleItem } from '../actions';
+import { applyPose, randomize, removable, removeLayer, removeWornItems, setView, toggleEffect, toggleItem } from '../actions';
 import { EFFECTS } from '../effects';
+import { layout, toCanvas } from '../figure';
 import { ITEMS } from '../items';
 import { DEFAULT_STATE, normalize, type State } from '../state';
 
@@ -53,6 +54,70 @@ it('toggleEffect', () => {
   toggleEffect(s, fx);
   expect(s.effects).toEqual([]);
   expect(s.colors).toEqual({});
+});
+
+describe('a new effect stays on the canvas', () => {
+  const fx = 'sparkle' in EFFECTS ? 'sparkle' : Object.keys(EFFECTS)[0];
+  const centerOnCanvas = (s: State) => {
+    const L = layout(s), o = s.offsets[`fx:${fx}`] ?? { x: 0, y: 0 };
+    const [ax, ay] = EFFECTS[fx].anchor;
+    const [x, y] = toCanvas(L, ax + o.x, ay + o.y);
+    return x > 0 && x < L.w && y > 0 && y < L.h;
+  };
+  it('with the gopher in its default place, the effect is not moved', () => {
+    const s = fresh();
+    toggleEffect(s, fx);
+    expect(s.offsets[`fx:${fx}`]).toBeUndefined();
+  });
+  it.each([[0, -60], [45, 0], [-45, 0], [0, 40]])('with the gopher moved to x=%d%%, y=%d%%, the effect is pulled inside', (x, y) => {
+    const s = fresh();
+    s.scene.x = x;
+    s.scene.y = y;
+    toggleEffect(s, fx);
+    expect(centerOnCanvas(s)).toBe(true);
+  });
+  it('also when zoomed in', () => {
+    const s = fresh();
+    s.scene.zoom = 2.5;
+    toggleEffect(s, fx);
+    expect(centerOnCanvas(s)).toBe(true);
+  });
+});
+
+describe('removeLayer (delete from the selection bar)', () => {
+  it('removes a worn item, also when its back piece is selected, and forgets its color and offset', () => {
+    const s = fresh();
+    const hat = firstOf('hat');
+    toggleItem(s, hat);
+    s.colors[`acc:${hat}`] = '#123456';
+    s.offsets[`acc:${hat}`] = { x: 1, y: 2, s: 1, r: 0, f: false };
+    removeLayer(s, `acc:${hat}:back`);
+    expect(s.acc).toEqual([]);
+    expect(s.colors).toEqual({});
+    expect(s.offsets).toEqual({});
+  });
+  it('removes an effect, a text and an image', () => {
+    const s = fresh();
+    const fx = Object.keys(EFFECTS)[0];
+    toggleEffect(s, fx);
+    s.scene.images = [{ id: 3, asset: 'a', name: 'x', w: 10, h: 10 } as State['scene']['images'][number]];
+    const textId = s.scene.texts[0].id;
+    removeLayer(s, `fx:${fx}`);
+    removeLayer(s, `text:${textId}`);
+    removeLayer(s, 'img:3');
+    expect(s.effects).toEqual([]);
+    expect(s.scene.texts).toEqual([]);
+    expect(s.scene.images).toEqual([]);
+  });
+  it('the Gopher\'s own parts can\'t be removed', () => {
+    expect(removable('part:body')).toBe(false);
+    expect(removable('acc:cap')).toBe(true);
+    expect(removable('fx:zzz')).toBe(true);
+    const s = fresh();
+    const before = structuredClone(s);
+    removeLayer(s, 'part:body');
+    expect(s).toEqual(before);
+  });
 });
 
 describe('pose and view', () => {

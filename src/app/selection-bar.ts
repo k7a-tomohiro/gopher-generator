@@ -1,11 +1,20 @@
 // The selection bar under the preview: thumbnail, name, layer order, size and rotation of the selection.
+import { removable, removeLayer } from '../actions';
 import { t } from '../i18n';
 import { isFigure, isItem, layerLabel } from '../layers';
 import { NS, el } from '../svg';
-import { S, select, ui } from './context';
+import { S, select, set, ui } from './context';
 import { currentLayout, layerNodes, preview, visibleRect } from './preview';
 import { dropStaleSelection, flipBtn, offsetControls, orderBtns, resetBtn } from './selection';
 import { h, type Control } from './ui';
+
+/** Remove the selected layer from the picture and clear the selection (undoable) */
+export function deleteSelected() {
+  const id = ui.selected;
+  if (!id || !removable(id)) return;
+  ui.selected = null;
+  set(s => removeLayer(s, id));
+}
 
 /** Small view of just the selection (copies that layer from the preview and crops around it) */
 function selectionThumb(): Control {
@@ -51,12 +60,15 @@ export function selectionBar(): Control {
   const order = orderBtns();
   const flip = flipBtn();
   const thumb = selectionThumb();
+  // Remove the selection from the picture (items, effects, text, images; the Gopher's own parts can't be removed)
+  const del = h('button', { type: 'button', class: 'btn ghost sel-del', title: t('Delete (Del)'), onclick: deleteSelected }, t('Delete'));
   const body = h('div', { class: 'sel-body' },
     h('div', { class: 'sel-head' },
       thumb.el,
       h('div', { class: 'sel-name' }, h('span', { class: 'sel-cap' }, t('Selected')), label),
       order.el,
       flip.el,
+      del,
       h('button', { type: 'button', class: 'btn ghost sel-close', 'aria-label': t('Deselect'), title: t('Deselect (Esc)'), onclick: () => select(null) }, '×')),
     h('div', { class: 'sel-sliders' }, sliders[0].el, resetS, sliders[1].el, resetR, resetPos),
   );
@@ -72,6 +84,7 @@ export function selectionBar(): Control {
       label.textContent = isItem(id) ? t('{0} (worn)', layerLabel(id, S())) : layerLabel(id, S());
       sliders.forEach(c => { c.el.hidden = fig; if (!fig) c.sync(); });
       resetS.hidden = resetR.hidden = fig;
+      del.hidden = !removable(id);
       order.sync();
       flip.sync();
       resetPos.textContent = fig ? t('Reset Gopher position') : t('Reset position');

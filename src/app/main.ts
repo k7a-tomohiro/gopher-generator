@@ -17,7 +17,7 @@ import { importFile, doDownload, doExportSettings, settingsInput } from './outpu
 import { saveState, loadTab, saveTab as storeTab } from './persist';
 import { circleOverlay, preview, renderPreview, syncCircleOverlay } from './preview';
 import { nudge } from './selection';
-import { selectionBar } from './selection-bar';
+import { deleteSelected, selectionBar } from './selection-bar';
 import { h, toast, type Control, type Sync } from './ui';
 import { bodyTab } from './tabs/body';
 import { effectsTab } from './tabs/effects';
@@ -207,6 +207,7 @@ document.addEventListener('keydown', e => {
   const tag = (e.target as HTMLElement).tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return; // do nothing while typing
   if (e.key === 'Escape' && ui.selected) { ui.selected = null; refresh(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ui.selected) { e.preventDefault(); deleteSelected(); return; }
   // Arrow keys move the selection (Shift = 10x). Not used while a button has focus
   const arrow = ARROWS[e.key];
   if (arrow && ui.selected && tag !== 'BUTTON') {

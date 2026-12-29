@@ -114,6 +114,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .sel-cap { font-size: 11px; color: var(--sub); }
 .sel-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-close { padding: 2px 10px; font-size: 16px; }
+.sel-del { padding: 5px 9px; font-size: 12px; color: #c0392b; }
 .sel-thumb { width: 44px; height: 44px; flex: none; border-radius: 8px; background: #f1f7f8; border: 1px solid var(--line); }
 .order-btns { gap: 4px; flex-wrap: nowrap; }
 .order-btns .btn { padding: 5px 9px; font-size: 12px; }

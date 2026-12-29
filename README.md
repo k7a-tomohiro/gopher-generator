@@ -7,6 +7,14 @@ It runs entirely in the browser. It is a static site with no server.
 > The Go gopher was designed by Renée French and is licensed under CC BY 4.0.
 > Please include this credit when you publish images made with this site.
 
+---
+
+**<https://k7a-tomohiro.github.io/gopher-generator/>**
+
+![screencapture.png](./screencapture.png)
+
+---
+
 ## Use cases
 
 | Who | What they make |
@@ -49,3 +57,14 @@ npm run build     # static site in dist/
 See [docs/](docs/README.md) for development, architecture, adding items and effects, translations, and deployment.
 
 Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+| What | License |
+| --- | --- |
+| Source code of this site | [Apache License 2.0](LICENSE) |
+| The Go gopher character (designed by Renée French) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+- **Images you make with this site** show the Go gopher, so CC BY 4.0 applies to them. You may use them for any purpose, including commercial use, as long as you include the credit: "The Go gopher was designed by Renée French and is licensed under CC BY 4.0." The site shows this credit under the preview and in the Save tab.
+- **Text and images you add yourself** (logos, photos) stay yours. Make sure you have the right to use them.
+- This is an unofficial fan project. It is not affiliated with or endorsed by the Go project or Google.
